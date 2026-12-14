@@ -1,5 +1,5 @@
 /*
- * Copyright 2002-2020 the original author or authors.
+ * Copyright 2002-2021 the original author or authors.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -142,7 +142,7 @@ public abstract class AbstractHandlerExceptionResolver implements HandlerExcepti
 			if (result != null) {
 				// Print debug message when warn logger is not enabled.
 				if (logger.isDebugEnabled() && (this.warnLogger == null || !this.warnLogger.isWarnEnabled())) {
-					logger.debug("Resolved [" + ex + "]" + (result.isEmpty() ? "" : " to " + result));
+					logger.debug(buildLogMessage(ex, request) + (result.isEmpty() ? "" : " to " + result));
 				}
 				// Explicitly configured warn logger in logException method.
 				logException(ex, request);
@@ -215,7 +215,7 @@ public abstract class AbstractHandlerExceptionResolver implements HandlerExcepti
 	 * @return the log message to use
 	 */
 	protected String buildLogMessage(Exception ex, HttpServletRequest request) {
-		return "Resolved [" + ex + "]";
+		return "Resolved [" + formatLogValue(ex) + "]";
 	}
 
 	/**
@@ -261,5 +261,28 @@ public abstract class AbstractHandlerExceptionResolver implements HandlerExcepti
 	@Nullable
 	protected abstract ModelAndView doResolveException(
 			HttpServletRequest request, HttpServletResponse response, @Nullable Object handler, Exception ex);
+
+	/**
+	 * Copy of spring-core 5.3.11 {@code LogFormatUtils.formatValue(value, -1, true)},
+	 * which the spring-core 5.3.4 this jar depends on does not have.
+	 */
+	private static String formatLogValue(@Nullable Object value) {
+		if (value == null) {
+			return "";
+		}
+		String result;
+		if (value instanceof CharSequence) {
+			result = "\"" + value + "\"";
+		}
+		else {
+			try {
+				result = value.toString();
+			}
+			catch (Throwable ex) {
+				result = ex.toString();
+			}
+		}
+		return result.replace("\n", "<LF>").replace("\r", "<CR>");
+	}
 
 }
