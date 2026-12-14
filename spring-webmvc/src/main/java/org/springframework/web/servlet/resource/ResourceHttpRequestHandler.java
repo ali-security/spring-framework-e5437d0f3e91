@@ -26,6 +26,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 import javax.servlet.ServletException;
 import javax.servlet.http.HttpServletRequest;
@@ -103,6 +104,10 @@ public class ResourceHttpRequestHandler extends WebContentGenerator
 	private static final Log logger = LogFactory.getLog(ResourceHttpRequestHandler.class);
 
 	private static final String URL_RESOURCE_CHARSET_PREFIX = "[charset=";
+
+	private static final Pattern LOG_NEWLINE_PATTERN = Pattern.compile("[\n\r]");
+
+	private static final Pattern LOG_CONTROL_CHARACTER_PATTERN = Pattern.compile("\\p{Cc}");
 
 
 	private final List<String> locationValues = new ArrayList<>(4);
@@ -796,7 +801,8 @@ public class ResourceHttpRequestHandler extends WebContentGenerator
 		String pathLowerCase = path.toLowerCase(Locale.ROOT);
 		if (pathLowerCase.contains("web-inf") || pathLowerCase.contains("meta-inf")) {
 			if (logger.isWarnEnabled()) {
-				logger.warn("Path with \"WEB-INF\" or \"META-INF\": [" + path + "]");
+				logger.warn(formatLogValue(
+						"Path with \"WEB-INF\" or \"META-INF\": [" + path + "]"));
 			}
 			return true;
 		}
@@ -804,14 +810,16 @@ public class ResourceHttpRequestHandler extends WebContentGenerator
 			String relativePath = (path.charAt(0) == '/' ? path.substring(1) : path);
 			if (ResourceUtils.isUrl(relativePath) || relativePath.startsWith("url:")) {
 				if (logger.isWarnEnabled()) {
-					logger.warn("Path represents URL or has \"url:\" prefix: [" + path + "]");
+					logger.warn(formatLogValue(
+							"Path represents URL or has \"url:\" prefix: [" + path + "]"));
 				}
 				return true;
 			}
 		}
 		if (path.contains("../")) {
 			if (logger.isWarnEnabled()) {
-				logger.warn("Path contains \"../\" after call to StringUtils#cleanPath: [" + path + "]");
+				logger.warn(formatLogValue(
+						"Path contains \"../\" after call to StringUtils#cleanPath: [" + path + "]"));
 			}
 			return true;
 		}
@@ -898,4 +906,25 @@ public class ResourceHttpRequestHandler extends WebContentGenerator
 	public String toString() {
 		return "ResourceHttpRequestHandler " + getLocations();
 	}
+
+	/**
+	 * Copy of spring-core 5.3.14 {@code LogFormatUtils.formatValue(value, -1, true)},
+	 * which the spring-core 5.3.4 this jar depends on does not have.
+	 */
+	private static String formatLogValue(@Nullable Object value) {
+		if (value == null) {
+			return "";
+		}
+		String result;
+		try {
+			result = value.toString();
+		}
+		catch (Throwable ex) {
+			result = ex.toString();
+		}
+		result = LOG_NEWLINE_PATTERN.matcher(result).replaceAll("<EOL>");
+		result = LOG_CONTROL_CHARACTER_PATTERN.matcher(result).replaceAll("?");
+		return (value instanceof CharSequence ? "\"" + result + "\"" : result);
+	}
+
 }

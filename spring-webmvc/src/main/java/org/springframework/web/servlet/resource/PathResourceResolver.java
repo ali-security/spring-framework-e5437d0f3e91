@@ -27,6 +27,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
+import java.util.regex.Pattern;
 
 import javax.servlet.http.HttpServletRequest;
 
@@ -52,6 +53,10 @@ import org.springframework.web.util.UrlPathHelper;
  * @since 4.1
  */
 public class PathResourceResolver extends AbstractResourceResolver {
+
+	private static final Pattern LOG_NEWLINE_PATTERN = Pattern.compile("[\n\r]");
+
+	private static final Pattern LOG_CONTROL_CHARACTER_PATTERN = Pattern.compile("\\p{Cc}");
 
 	@Nullable
 	private Resource[] allowedLocations;
@@ -188,11 +193,12 @@ public class PathResourceResolver extends AbstractResourceResolver {
 				return resource;
 			}
 			else if (logger.isWarnEnabled()) {
-				Resource[] allowedLocations = getAllowedLocations();
-				logger.warn("Resource path \"" + resourcePath + "\" was successfully resolved " +
-						"but resource \"" +	resource.getURL() + "\" is neither under the " +
-						"current location \"" + location.getURL() + "\" nor under any of the " +
-						"allowed locations " + (allowedLocations != null ? Arrays.asList(allowedLocations) : "[]"));
+				Resource[] allowed = getAllowedLocations();
+				logger.warn(formatLogValue(
+						"Resource path \"" + resourcePath + "\" was successfully resolved " +
+								"but resource \"" + resource.getURL() + "\" is neither under " +
+								"the current location \"" + location.getURL() + "\" nor under any of " +
+								"the allowed locations " + (allowed != null ? Arrays.asList(allowed) : "[]")));
 			}
 		}
 		return null;
@@ -285,7 +291,8 @@ public class PathResourceResolver extends AbstractResourceResolver {
 			try {
 				String decodedPath = URLDecoder.decode(resourcePath, "UTF-8");
 				if (decodedPath.contains("../") || decodedPath.contains("..\\")) {
-					logger.warn("Resolved resource path contains encoded \"../\" or \"..\\\": " + resourcePath);
+					logger.warn(formatLogValue(
+							"Resolved resource path contains encoded \"../\" or \"..\\\": " + resourcePath));
 					return true;
 				}
 			}
@@ -297,6 +304,26 @@ public class PathResourceResolver extends AbstractResourceResolver {
 			}
 		}
 		return false;
+	}
+
+	/**
+	 * Copy of spring-core 5.3.14 {@code LogFormatUtils.formatValue(value, -1, true)},
+	 * which the spring-core 5.3.4 this jar depends on does not have.
+	 */
+	private static String formatLogValue(@Nullable Object value) {
+		if (value == null) {
+			return "";
+		}
+		String result;
+		try {
+			result = value.toString();
+		}
+		catch (Throwable ex) {
+			result = ex.toString();
+		}
+		result = LOG_NEWLINE_PATTERN.matcher(result).replaceAll("<EOL>");
+		result = LOG_CONTROL_CHARACTER_PATTERN.matcher(result).replaceAll("?");
+		return (value instanceof CharSequence ? "\"" + result + "\"" : result);
 	}
 
 }

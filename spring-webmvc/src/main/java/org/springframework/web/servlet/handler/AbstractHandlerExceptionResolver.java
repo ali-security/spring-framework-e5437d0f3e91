@@ -17,6 +17,7 @@
 package org.springframework.web.servlet.handler;
 
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
@@ -45,6 +46,10 @@ import org.springframework.web.servlet.ModelAndView;
 public abstract class AbstractHandlerExceptionResolver implements HandlerExceptionResolver, Ordered {
 
 	private static final String HEADER_CACHE_CONTROL = "Cache-Control";
+
+	private static final Pattern LOG_NEWLINE_PATTERN = Pattern.compile("[\n\r]");
+
+	private static final Pattern LOG_CONTROL_CHARACTER_PATTERN = Pattern.compile("\\p{Cc}");
 
 
 	/** Logger available to subclasses. */
@@ -263,7 +268,7 @@ public abstract class AbstractHandlerExceptionResolver implements HandlerExcepti
 			HttpServletRequest request, HttpServletResponse response, @Nullable Object handler, Exception ex);
 
 	/**
-	 * Copy of spring-core 5.3.11 {@code LogFormatUtils.formatValue(value, -1, true)},
+	 * Copy of spring-core 5.3.14 {@code LogFormatUtils.formatValue(value, -1, true)},
 	 * which the spring-core 5.3.4 this jar depends on does not have.
 	 */
 	private static String formatLogValue(@Nullable Object value) {
@@ -271,18 +276,15 @@ public abstract class AbstractHandlerExceptionResolver implements HandlerExcepti
 			return "";
 		}
 		String result;
-		if (value instanceof CharSequence) {
-			result = "\"" + value + "\"";
+		try {
+			result = value.toString();
 		}
-		else {
-			try {
-				result = value.toString();
-			}
-			catch (Throwable ex) {
-				result = ex.toString();
-			}
+		catch (Throwable ex) {
+			result = ex.toString();
 		}
-		return result.replace("\n", "<LF>").replace("\r", "<CR>");
+		result = LOG_NEWLINE_PATTERN.matcher(result).replaceAll("<EOL>");
+		result = LOG_CONTROL_CHARACTER_PATTERN.matcher(result).replaceAll("?");
+		return (value instanceof CharSequence ? "\"" + result + "\"" : result);
 	}
 
 }
